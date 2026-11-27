@@ -122,11 +122,11 @@ if (!function_exists('typecho_add_image_caption')) {
 
 // 阅读量统计
 function Postviews($archive) {
-    $db = Typecho_Db::get();
+    $db = \Typecho\Db::get();
     $cid = $archive->cid;
     $exist = $db->fetchRow($db->select('views')->from('table.contents')->where('cid = ?', $cid))['views'];
     if ($archive->is('single')) {
-        $cookie = Typecho_Cookie::get('contents_views');
+        $cookie = \Typecho\Cookie::get('contents_views');
         $cookie = $cookie ? explode(',', $cookie) : array();
         if (!in_array($cid, $cookie)) {
             $db->query($db->update('table.contents')
@@ -135,7 +135,7 @@ function Postviews($archive) {
             $exist = (int)$exist+1;
             array_push($cookie, $cid);
             $cookie = implode(',', $cookie);
-            Typecho_Cookie::set('contents_views', $cookie);
+            \Typecho\Cookie::set('contents_views', $cookie);
         }
     }
     echo $exist == 0 ? '暂无阅读' : $exist.' 次阅读';
@@ -143,13 +143,13 @@ function Postviews($archive) {
 
 // 获取阅读最多的文章（用于侧边栏）
 function getPopularPosts($limit = 5) {
-    $db = Typecho_Db::get();
+    $db = \Typecho\Db::get();
     // 先确保views列存在
     try {
         $rows = $db->fetchAll($db->select()->from('table.contents')
             ->where('type = ?', 'post')
             ->where('status = ?', 'publish')
-            ->order('views', Typecho_Db::SORT_DESC)
+            ->order('views', \Typecho\Db::SORT_DESC)
             ->limit($limit));
         return $rows;
     } catch (Exception $e) {
@@ -159,7 +159,7 @@ function getPopularPosts($limit = 5) {
 
 // 获取随机文章（用于侧边栏）
 function getRandomPosts($limit = 3) {
-    $db = Typecho_Db::get();
+    $db = \Typecho\Db::get();
     try {
         $rows = $db->fetchAll($db->select()->from('table.contents')
             ->where('type = ?', 'post')
@@ -175,7 +175,7 @@ function getRandomPosts($limit = 3) {
 // 字数统计
 function allOfCharacters() {
     $chars = 0;
-    $db = Typecho_Db::get();
+    $db = \Typecho\Db::get();
 
     // 查询所有文章cid
     $selectAll = $db->select('cid')->from('table.contents');
@@ -225,7 +225,7 @@ function allOfCharacters() {
 // 评论@功能
 function get_comment_at($coid)
 {
-    $db   = Typecho_Db::get();
+    $db   = \Typecho\Db::get();
     $prow = $db->fetchRow($db->select('parent')->from('table.comments')->where('coid = ?', $coid));
     $parent = $prow['parent'];
     if (!empty($parent)) {
@@ -246,7 +246,7 @@ function get_comment_at($coid)
 function get_post_thumbnail($post) {
     // 修复1：先判断$post对象是否有效，避免空对象调用属性
     if (empty($post) || !is_object($post)) {
-        return '/usr/uploads/2025/02/2895967436.jpg';
+        return '/usr/uploads/2025/02/2895967436.webp';
     }
 
     // 1. 自定义字段优先（支持绝对URL或站内相对路径）
@@ -284,7 +284,7 @@ function get_post_thumbnail($post) {
     }
 
     // 4. 默认图（兜底，确保永远有返回值）
-    return '/usr/uploads/2025/02/2895967436.jpg'; 
+    return '/usr/uploads/2025/02/2895967436.webp'; 
 }
 
 // ====== 缩略图自动生成（PHP GD）======
@@ -426,7 +426,7 @@ function themeContentFilter($content, $widget, $lastResult) {
 }
 
 // 注册内容过滤钩子
-Typecho_Plugin::factory('Widget_Abstract_Contents')->contentEx = 'themeContentFilter';
+\Typecho\Plugin::factory('Widget_Abstract_Contents')->contentEx = 'themeContentFilter';
 
 // 主题初始化（最终版：完全隔离首页）
 function themeInit($archive)
@@ -439,7 +439,7 @@ function themeInit($archive)
         // Typecho 1.3 的 Plugin::call 只要存在注册的钩子就跳过默认 fetchAll（signal=true），
         // 所以所有搜索词（中英文）都必须在这里自己查询并 push 结果。
         // 注意：非搜索页的 handle（index/category/post 等）自己 push 结果，不会走到 query()，钩子只影响搜索页。
-        Typecho_Plugin::factory('Widget_Archive')->query = function ($archive2, $select) {
+        \Typecho\Plugin::factory('Widget_Archive')->query = function ($archive2, $select) {
             if (!$archive2->is('search')) {
                 return null;
             }
@@ -456,13 +456,13 @@ function themeInit($archive)
                 return null;
             }
             $like = '%' . str_replace(' ', '%', $decoded) . '%';
-            $db = Typecho_Db::get();
+            $db = \Typecho\Db::get();
             $rows = $db->fetchAll($db->select()->from('table.contents')
                 ->where('table.contents.type = ?', 'post')
                 ->where('table.contents.status = ?', 'publish')
                 ->where("(table.contents.password IS NULL OR table.contents.password = '')")
                 ->where('(table.contents.title LIKE ? OR table.contents.text LIKE ?)', $like, $like)
-                ->order('table.contents.created', Typecho_Db::SORT_DESC));
+                ->order('table.contents.created', \Typecho\Db::SORT_DESC));
             $archive2->pushAll($rows);
             $archive2->setTotal(count($rows));
             $archive2->setArchiveTitle($decoded);

@@ -2,6 +2,9 @@
 (function() {
   'use strict';
 
+  // JS 真正跑起来了才允许 CSS 隐藏入场元素（main.js 加载失败/被墙时页面照常可见，杜绝白屏）
+  document.documentElement.classList.add('ink-js');
+
   // 检测触屏设备
   var isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
@@ -67,28 +70,6 @@
     }
   });
 
-  // 首页加载后触发块级入场动画
-  document.addEventListener('DOMContentLoaded', function() {
-    requestAnimationFrame(function() {
-      var content = document.getElementById('content');
-      if (content) content.classList.add('page-entered');
-    });
-
-    // 滚动入场：文章卡片/条目进入视口时逐个淡入上浮
-    if ('IntersectionObserver' in window) {
-      var revealItems = document.querySelectorAll('.post-card-col, .archive-entry');
-      if (revealItems.length > 0) {
-        var observer = new IntersectionObserver(function(entries) {
-          entries.forEach(function(entry) {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('revealed');
-              observer.unobserve(entry.target);
-            }
-          });
-        }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
-        revealItems.forEach(function(el) { observer.observe(el); });
-      }
-    }
-  });
+  // 入场动画全部由 style.css 纯 CSS animation 驱动（确定性逐块，无 JS 依赖）
 
 })();

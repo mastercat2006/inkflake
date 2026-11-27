@@ -12,7 +12,7 @@ function renderPostCards($posts, $showCategory = true, $singleCol = false) {
         $categories = $post->categories;
         if (!empty($categories)) {
             foreach ($categories as $category) {
-                $children = Typecho_Widget::widget('Widget_Metas_Category_List')->getAllChildren($category['mid']);
+                $children = \Typecho\Widget::widget('Widget_Metas_Category_List')->getAllChildren($category['mid']);
                 if (empty($children)) {
                     return '<span class="post-card-category-link">' . $category['name'] . '</span>';
                 }
@@ -44,7 +44,7 @@ function renderPostCards($posts, $showCategory = true, $singleCol = false) {
                             $_excerpt = trim(strip_tags($posts->content));
                             if (empty($_excerpt)) {
                                 static $__db = null;
-                                if ($__db === null) $__db = Typecho_Db::get();
+                                if ($__db === null) $__db = \Typecho\Db::get();
                                 $__row = $__db->fetchRow($__db->select('text')
                                     ->from('table.contents')
                                     ->where('cid = ?', $posts->cid));

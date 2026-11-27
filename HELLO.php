@@ -20,10 +20,10 @@ $this->widget('Widget_Contents_Post_Recent', 'pageSize=4')->to($posts);
 renderPostCards($posts, true);
 ?>
 
-<!-- 保留你原有首页的content部分（不改动） -->
+<!-- 首页正文是独立页面内容，不是文章；不再用 BlogPosting 微数据 -->
 <div role="main">
-    <div class="post" itemscope itemtype="http://schema.org/BlogPosting">
-        <div class="" itemprop="articleBody">
+    <div class="post">
+        <div>
            <?php $this->content(); ?>
         </div>
     </div>

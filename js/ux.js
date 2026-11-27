@@ -396,4 +396,157 @@
   updateTop();
   window.addEventListener('scroll', updateTop, { passive: true });
 
+  /* ---------- 4. 图片细边框主色自适应 ----------
+     每张 <img> 用自己的主色调（压暗+降饱和）生成专属边框色，
+     通过 CSS 变量 --img-border-color 传给样式（style.css 里 border 已回退默认）。
+     VT 切换后新图片由 MutationObserver 自动处理。 */
+  function clamp01(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b);
+    var h = 0, s = 0, l = (max + min) / 2;
+    if (max !== min) {
+      var d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+      else if (max === g) h = ((b - r) / d + 2) / 6;
+      else h = ((r - g) / d + 4) / 6;
+    }
+    return [h, s, l];
+  }
+
+  function hslToRgb(h, s, l) {
+    var r, g, b;
+    function hue2p(p, q, t) {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    }
+    if (s === 0) { r = g = b = l; }
+    else {
+      var q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+      var p = 2 * l - q;
+      r = hue2p(p, q, h + 1 / 3);
+      g = hue2p(p, q, h);
+      b = hue2p(p, q, h - 1 / 3);
+    }
+    return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
+  }
+
+  function extractMainColor(img) {
+    var w = img.naturalWidth, h = img.naturalHeight;
+    if (!w || !h) return null;
+    var canvas = document.createElement('canvas');
+    var size = 24; // 采样尺寸足够，成本忽略
+    canvas.width = size; canvas.height = size;
+    var ctx = canvas.getContext('2d');
+    var ratio = Math.max(w / size, h / size, 1);
+    var dw = w / ratio, dh = h / ratio;
+    ctx.drawImage(img, (size - dw) / 2, (size - dh) / 2, dw, dh);
+    var data;
+    try { data = ctx.getImageData(0, 0, size, size).data; }
+    catch (e) { return null; } // 跨域 taint，跳过（保持默认边框）
+    var r = 0, g = 0, b = 0, n = 0;
+    for (var i = 0; i < data.length; i += 4) {
+      var a = data[i + 3];
+      if (a < 128) continue; // 透明像素不算
+      var rr = data[i], gg = data[i + 1], bb = data[i + 2];
+      var lum = 0.299 * rr + 0.587 * gg + 0.114 * bb;
+      if (lum > 245 || lum < 15) continue; // 跳过纯白/纯黑背景
+      r += rr; g += gg; b += bb; n++;
+    }
+    if (!n) return null;
+    var hsl = rgbToHsl(r / n, g / n, b / n);
+    // 默认边框：降饱和 45%，明度压到 12%-38%（细边框低饱和深色，与画面协调不抢眼）
+    var rgb = hslToRgb(hsl[0], hsl[1] * 0.45, clamp01(hsl[2] * 0.62, 0.12, 0.38));
+    // hover 边框：同色更深的版本（明度再压 20%，饱和略降）
+    var rgbHover = hslToRgb(hsl[0], hsl[1] * 0.4, clamp01(hsl[2] * 0.45, 0.08, 0.30));
+    return {
+      normal: 'rgb(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ')',
+      hover: 'rgb(' + rgbHover[0] + ',' + rgbHover[1] + ',' + rgbHover[2] + ')'
+    };
+  }
+
+  function applyImgBorderColor(img) {
+    if (img.dataset.inkBorderDone) return;
+    // 只处理正文图片（头像 / 专辑封面 / 灯箱图不算）
+    if (!img.closest('.post-content') || img.closest('[class*="avatar"], .album-cover, #ink-lightbox')) return;
+    img.dataset.inkBorderDone = '1';
+    function apply() {
+      var colors = extractMainColor(img);
+      if (colors) {
+        img.style.setProperty('--img-border-color', colors.normal);
+        img.style.setProperty('--img-border-hover', colors.hover);
+      }
+    }
+    if (img.complete && img.naturalWidth) {
+      apply();
+    } else {
+      img.addEventListener('load', apply, { once: true });
+    }
+  }
+
+  function initImgBorderColors() {
+    // 首屏图立即处理；其余等浏览器空闲分批处理，避免切换后大批 canvas 阻塞渲染
+    var imgs = Array.prototype.slice.call(document.querySelectorAll('.post-content img'));
+    var done = false;
+    function processBatch() {
+      var processed = 0;
+      while (imgs.length && processed < 12) {
+        applyImgBorderColor(imgs.shift());
+        processed++;
+      }
+      if (imgs.length) {
+        if ('requestIdleCallback' in window) {
+          requestIdleCallback(processBatch, { timeout: 1500 });
+        } else {
+          setTimeout(processBatch, 30);
+        }
+      }
+    }
+    processBatch();
+  }
+
+  // VT 切换替换 #content 后，新图也要上色（observer 观察 body 子节点变化）
+  var borderObserver = new MutationObserver(function(muts) {
+    var newImgs = [];
+    for (var i = 0; i < muts.length; i++) {
+      var nodes = muts[i].addedNodes;
+      if (!nodes || !nodes.length) continue;
+      for (var j = 0; j < nodes.length; j++) {
+        var n = nodes[j];
+        if (!n.querySelectorAll) continue;
+        var imgs = n.querySelectorAll && n.querySelectorAll('.post-content img');
+        if (imgs && imgs.length) {
+          for (var k = 0; k < imgs.length; k++) newImgs.push(imgs[k]);
+        }
+        if (n.matches && n.matches('.post-content img')) newImgs.push(n);
+      }
+    }
+    if (newImgs.length) {
+      // 分批处理，避免大量图阻塞
+      var idx = 0;
+      (function nextBatch() {
+        var processed = 0;
+        while (idx < newImgs.length && processed < 12) {
+          applyImgBorderColor(newImgs[idx++]);
+          processed++;
+        }
+        if (idx < newImgs.length) {
+          if ('requestIdleCallback' in window) {
+            requestIdleCallback(nextBatch, { timeout: 1500 });
+          } else {
+            setTimeout(nextBatch, 30);
+          }
+        }
+      })();
+    }
+  });
+  borderObserver.observe(document.body, { childList: true, subtree: true });
+  initImgBorderColors();
+
 })();

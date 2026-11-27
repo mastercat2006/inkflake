@@ -220,6 +220,23 @@ details[open] summary::before {
                     },
                     $clean_content
                 );
+                // 文章正文性能改写（不动 DB 原文）：
+                // 1) 正文图片一律 loading="lazy"——大游记 40MB+ 图片不再开局全量预载
+                // 2) 正文重复外链脚本去重（317 的 echarts 被引两遍，1MB 下载两次）
+                //    注意：外链脚本不能加 defer——317 内联地图脚本紧跟其后同步检查
+                //    window.echarts 存在性，defer 会让检查先于加载执行 → 地图挂
+                $content = preg_replace('#<img(?![^>]*loading=)#i', '<img loading="lazy"', $content);
+                $_seen_src = array();
+                $content = preg_replace_callback(
+                    '#<script\s+src="([^"]+)"[^>]*>\s*</script>#i',
+                    function ($m) use (&$_seen_src) {
+                        $key = preg_replace('/\?v=[^\'"]*/', '', $m[1]);
+                        if (in_array($key, $_seen_src, true)) { return ''; }
+                        $_seen_src[] = $key;
+                        return $m[0];
+                    },
+                    $content
+                );
                 echo $content;
                 ?>
             </main>

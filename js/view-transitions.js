@@ -36,7 +36,19 @@
 
     var a = document.createElement('a');
     a.href = href;
-    if (a.origin !== location.origin) return false;
+    // origin 判断兼容 localhost/127.0.0.1：
+    // 首页链接可能是 localhost，页面用 127.0.0.1 打开的（或反过来），
+    // 两者本质同机同端口，必须拦截，否则首次点击被浏览器吞掉
+    var sameOrigin = a.origin === location.origin;
+    if (!sameOrigin && a.port === location.port) {
+      var aHost = a.hostname.replace(/^www\./, '');
+      var curHost = location.hostname.replace(/^www\./, '');
+      var loopback = ['localhost', '127.0.0.1', '::1'];
+      if (loopback.indexOf(aHost) !== -1 && loopback.indexOf(curHost) !== -1) {
+        sameOrigin = true;
+      }
+    }
+    if (!sameOrigin) return false;
 
     var path = a.pathname.toLowerCase();
     if (/\.(xml|json|rss|atom|zip|pdf|docx?|xlsx?|pptx?|png|jpg|jpeg|gif|webp|svg|ico)$/.test(path)) return false;
@@ -87,28 +99,45 @@
 
     var scripts = content.querySelectorAll('script');
     var list = [];
-    scripts.forEach(function (s) { list.push(s); });
+    scripts.forEach(function (s) {
+      // 已全局初始化的 src 脚本（有 __inkXxxLoaded 保护标记）不必重新加载文件——
+      // 重新执行会走一遍保护逻辑，但网络/解析成本能省则省
+      var src = s.getAttribute('src') || '';
+      var isModule = s.getAttribute('type') === 'module';
+      var hasGuard = /(main|ux|view-transitions|instantpage)\.js/.test(src)
+        || (src && (window.__inkMainLoaded !== undefined || window.__inkUxLoaded !== undefined));
+      if (src && hasGuard) return; // 跳过：全局脚本由首帧已执行，VT 后不需要重复 fetch
+      if (isModule && /instantpage/.test(src)) return; // module 预取脚本不需要重执行
+      list.push(s);
+    });
 
-    // 串行重执行：src 脚本等加载执行完成后再跑下一个（内联脚本保持原顺序），
-    // 避免「文章内 <script src> 加载中，内联 JS 已执行」的竞态（如 echarts 首次加载失败）
-    (function runNext(i) {
-      if (i >= list.length) return;
-      var oldScript = list[i];
+    // 串行重执行：内联脚本保持原顺序；外部 src 并行加载（不再串行排队）
+    // 串行是为了防止「echarts 加载中内联已执行」竞态，但代价是几十个脚本排队
+    // 折中：外链脚本并行（各自独立），内联脚本串行按原序（页面逻辑依赖顺序）
+    var inlineList = [];
+    var srcList = [];
+    list.forEach(function (s) {
+      if (s.getAttribute('src')) srcList.push(s);
+      else inlineList.push(s);
+    });
+
+    // 内联脚本串行执行（保持页面逻辑顺序）
+    (function runInline(i) {
+      if (i >= inlineList.length) return;
+      var oldScript = inlineList[i];
       var newScript = document.createElement('script');
-      if (oldScript.src) {
-        newScript.src = oldScript.src;
-        newScript.async = false;
-        var done = false;
-        function next() { if (!done) { done = true; runNext(i + 1); } }
-        newScript.onload = next;
-        newScript.onerror = next; // 加载失败也继续，避免卡死后续脚本
-        oldScript.parentNode.replaceChild(newScript, oldScript);
-      } else {
-        newScript.textContent = oldScript.textContent;
-        oldScript.parentNode.replaceChild(newScript, oldScript);
-        runNext(i + 1);
-      }
+      newScript.textContent = oldScript.textContent;
+      oldScript.parentNode.replaceChild(newScript, oldScript);
+      runInline(i + 1);
     })(0);
+
+    // 外部 src 脚本并行加载（互不阻塞，全部 loading 后不再等待）
+    srcList.forEach(function (oldScript) {
+      var newScript = document.createElement('script');
+      newScript.src = oldScript.src;
+      newScript.async = true; // 并行，不等彼此
+      oldScript.parentNode.replaceChild(newScript, oldScript);
+    });
 
     var styles = content.querySelectorAll('style');
     var styleList = [];
@@ -144,8 +173,13 @@
 
   // —— 块级入场动画（逐个上浮） ——
   function triggerEntrance(el) {
+    // VT API 已经管了"淡出旧页 → 淡入新页"的视觉过渡。
+    // 我们要做的只是触发内部的块级入场动画：先让 #content 进入"navigating 隐藏态"，
+    // 强制 reflow，再加 page-entered 触发 transition。
+    // 不主动重设 minHeight——VT API 处理期间元素已经被隐藏。
     el.classList.add('navigating');
     el.classList.remove('page-entered');
+    // 强制 reflow，确保动画能从初始态开始
     void el.offsetWidth;
     el.classList.add('page-entered');
   }
@@ -154,55 +188,170 @@
   var isNavigating = false;
 
   function navigate(url) {
-    if (isNavigating) return;
+    // 上轮导航未完成时：不吞点击，改用直接导航兜底
+    // （避免 isNavigating 卡死导致后续点击无限被吞：点击无反应 / 要连点两下）
+    if (isNavigating) {
+      window.location.href = url;
+      return;
+    }
     isNavigating = true;
 
-    fetch(url)
-      .then(function (res) {
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.text();
-      })
-      .then(function (html) {
-        var data = extractFromHTML(html);
-        if (data.contentHTML === null) {
-          window.location.href = url;
-          return;
-        }
+    // 兜底：无论 fetch/VT 结果如何，8 秒后必须释放锁，
+    // 防止某次失败导致永久锁死（后续点击全被吞掉）
+    var navTimer = setTimeout(function () {
+      isNavigating = false;
+    }, 8000);
 
-        var contentEl = document.getElementById('content');
-        var oldHeight = contentEl.offsetHeight;
+    // 让 fetch 与 VT 淡出动画**并行**——点击瞬间就启动 fetch（不等 VT 回调）。
+    // VT API 拍旧页快照后立刻开始 280ms 淡出，与 fetch 同时进行。
+    // fetch 完成后立刻 innerHTML 替换触发 280ms 淡入。
+    //
+    // 关键：fetch promise 在 VT 回调之外，VT 回调只负责"返回 DOM 更新完成的信号"。
+    // 通过一个外部 promise（fetchAndSwapPromise）来桥接。
 
-        // 直接替换内容
-        contentEl.innerHTML = data.contentHTML;
-        contentEl.style.minHeight = oldHeight + 'px';
-        document.title = data.title || document.title;
-        updateActiveNav(url);
-        window.scrollTo({ top: 0 });
-        reExecuteScripts();
-        closeAllDropdowns();
+    var fetchedHTML = null; // fetch 完成后存这里
+    var fetchStarted = false;
+    var fetchError = null;
 
-        // 触发块级入场（#content 的直接子元素先上浮）
-        triggerEntrance(contentEl);
+    // 1. 启动 fetch（不等 VT）——缓存优先 + 6 秒超时钳制
+    //    sw.js v4 已按 URL 缓存 HTML；这里先查缓存命中，命中即秒切，
+    //    未命中才走网络（并顺手交给 sw 缓存）
+    function startFetch() {
+      if (fetchStarted) return;
+      fetchStarted = true;
 
-        // 等块级入场动画跑完后再显露卡片/条目，
-        // 让它们用自己的滚动入场动画逐个淡入
-        setTimeout(function () {
-          contentEl.querySelectorAll('.post-card-col, .archive-entry').forEach(function (el) {
-            el.classList.add('revealed');
+      function fetchFromNetwork() {
+        var controller = new AbortController();
+        var timer = setTimeout(function () { controller.abort(); }, 6000);
+        return fetch(url, { signal: controller.signal })
+          .then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.text();
+          })
+          .then(function (html) {
+            clearTimeout(timer);
+            return html;
+          })
+          .catch(function (err) {
+            clearTimeout(timer);
+            throw err;
           });
-          // 块级入场高度锁定可以释放了
-          contentEl.style.minHeight = '';
-        }, 650);
+      }
 
-        // 同时启动滚动观察，给新插入的未 .revealed 卡片绑定 observer
-        //（滚动才进入视口的条目不受 setTimeout 影响）
-        initScrollReveal();
+      // 有 SW 且能访问 Cache Storage → 先查缓存
+      if ('caches' in window) {
+        caches.match(url).then(function (cachedResp) {
+          if (cachedResp) {
+            return cachedResp.text().then(function (html) {
+              fetchedHTML = html;
+            });
+          }
+          return fetchFromNetwork().then(function (html) {
+            fetchedHTML = html;
+          }).catch(function (err) {
+            fetchError = err;
+          });
+        }).catch(function () {
+          // caches API 异常：直接网络
+          fetchFromNetwork().then(function (html) {
+            fetchedHTML = html;
+          }).catch(function (err) {
+            fetchError = err;
+          });
+        });
+      } else {
+        // 无 SW：直接网络
+        fetchFromNetwork().then(function (html) {
+          fetchedHTML = html;
+        }).catch(function (err) {
+          fetchError = err;
+        });
+      }
+    }
 
-        isNavigating = false;
-      })
-      .catch(function () {
+    // 2. VT 回调：同步立即完成——让过渡动画**点击瞬间就开始播放**。
+    //    startViewTransition 会等回调返回的 promise resolve 后才开始播放过渡；
+    //    之前回调里 await fetch，导致动画被 fetch 阻塞：点击后页面静止“等待”。
+    //    内容替换改由独立轮询负责（2b），动画播放与 fetch 真正并行。
+    function vtCallback() {
+      // 同步返回 undefined：浏览器立即拍新快照并开始播放过渡
+      return;
+    }
+
+    // 2b. 独立轮询：fetch 完成 → doSwap（不依赖 VT 动画进度）
+    function pollFetchThenSwap() {
+      var pollTimer = setInterval(function () {
+        if (fetchedHTML !== null) {
+          clearInterval(pollTimer);
+          doSwap(fetchedHTML);
+        } else if (fetchError) {
+          clearInterval(pollTimer);
+          window.location.href = url;
+        }
+      }, 16);
+    }
+
+    // 3. 实际 DOM 替换 + 入场
+    function doSwap(html) {
+      var data = extractFromHTML(html);
+      if (data.contentHTML === null) {
         window.location.href = url;
+        return;
+      }
+
+      var contentEl = document.getElementById('content');
+      var oldHeight = contentEl.offsetHeight;
+
+      contentEl.innerHTML = data.contentHTML;
+      contentEl.style.minHeight = oldHeight + 'px';
+      document.title = data.title || document.title;
+      updateActiveNav(url);
+      window.scrollTo({ top: 0 });
+      reExecuteScripts();
+      closeAllDropdowns();
+
+      triggerEntrance(contentEl);
+
+      setTimeout(function () {
+        contentEl.querySelectorAll('.post-card-col, .archive-entry').forEach(function (el) {
+          el.classList.add('revealed');
+        });
+        contentEl.style.minHeight = '';
+      }, 300);
+
+      initScrollReveal();
+    }
+
+    if (hasVT) {
+      // 点击瞬间：启动 fetch + 启动 VT 过渡（两者并行）
+      // 过渡立即开播（回调同步返回），内容替换由 pollFetchThenSwap 完成
+      startFetch();
+      pollFetchThenSwap();
+      var swapPromise = document.startViewTransition(vtCallback);
+      swapPromise.finally(function () {
+        clearTimeout(navTimer);
+        isNavigating = false;
+      }).catch(function () {
+        clearTimeout(navTimer);
+        isNavigating = false;
       });
+    } else {
+      // 不支持 VT：直接 fetch + 替换
+      startFetch();
+      var checkInterval = setInterval(function () {
+        if (fetchedHTML !== null) {
+          clearInterval(checkInterval);
+          doSwap(fetchedHTML);
+          clearTimeout(navTimer);
+          isNavigating = false;
+        } else if (fetchError) {
+          clearInterval(checkInterval);
+          window.location.href = url;
+          clearTimeout(navTimer);
+          isNavigating = false;
+        }
+      }, 16);
+    }
   }
 
   // —— 悬停预取 ——

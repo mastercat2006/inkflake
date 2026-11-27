@@ -10,8 +10,8 @@
 <?php else: ?>
 
 <div class="col-mb-12 col-8"  role="main">
-    <div class="post" itemscope itemtype="http://schema.org/BlogPosting">
-        <div class="" itemprop="articleBody">
+    <div class="post">
+        <div>
            <?php $this->content(); ?>
         </div>
     </div>

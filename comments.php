@@ -81,7 +81,7 @@ var TypechoComment = {
 // 评论 @ 回复函数
 if (!function_exists('get_comment_at')) {
     function get_comment_at($coid) {
-        $db = Typecho_Db::get();
+        $db = \Typecho\Db::get();
         $row = $db->fetchRow($db->select('author')->from('table.comments')->where('coid = ?', $coid));
         return $row ? '@'.$row['author'].' ' : '';
     }
@@ -108,12 +108,11 @@ function threadedComments($comments, $options) {
                 $letter = $comments->author ? mb_substr(trim($comments->author), 0, 1, 'UTF-8') : '';
                 if ($mail) {
                     if (preg_match('/^(\d+)@qq\.com$/i', $mail, $m)) {
-                        // qlogo 接口只支持特定尺寸（40/100/140/640 等），96 会 400
-                        $avatarUrl = 'https://q1.qlogo.cn/g?b=qq&nk=' . $m[1] . '&s=100';
+                        $avatarUrl = '/avatar-cache.php?source=qlogo&hash=' . $m[1];
                     } else {
-                        $avatarUrl = 'https://cravatar.cn/avatar/' . md5(strtolower($mail)) . '?s=96&d=identicon';
+                        $avatarUrl = '/avatar-cache.php?source=cravatar&hash=' . md5(strtolower($mail));
                     }
-                    echo '<img class="avatar" src="' . $avatarUrl . '" alt="' . htmlspecialchars($comments->author, ENT_QUOTES, 'UTF-8') . '" width="40" height="40" loading="lazy" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\';">';
+                    echo '<img class="avatar" src="' . $avatarUrl . '" alt="' . htmlspecialchars($comments->author, ENT_QUOTES, 'UTF-8') . '" width="40" height="40" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\';">';
                     // 头像加载失败时显示首字母
                     echo '<span class="comment-avatar-letter" style="display:none">' . htmlspecialchars($letter) . '</span>';
                 } else {

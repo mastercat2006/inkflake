@@ -19,31 +19,32 @@
 /* ===================== 全局变量（语义化+精简+强层次） ===================== */
 
 :root {
-  /* 背景色（灰度分级，从纯黑到深灰） */
-  --color-bg-primary: #000000;    /* 纯黑 - 主背景 */
-  --color-bg-secondary: #030303;  /* 极深灰 - 次要背景 */
-  --color-bg-tertiary: #1E1E1E;   /* 深灰 - 卡片/模块背景 */
+  /* 背景色（微暖深灰 C 方案，2026-09-13：褪去纯黑的冷感，带一丝墨暖，与浅色米白同源） */
+  --color-bg-primary: #0D0C0A;    /* 微暖黑 - 主背景 */
+  --color-bg-secondary: #111010;  /* 极深暖灰 - 次要背景 */
+  --color-bg-tertiary: #1A1916;   /* 深暖灰 - 卡片/模块背景 */
   
-  /* 主色调（调亮！浅灰为主色，更醒目） */
-  --color-primary: #BFBFBF;       /* 亮中灰 - 主交互色（比原来亮50%） */
-  --color-primary-rgb: 191, 191, 191;
+  /* 主色调（微暖亮灰，呼应米白） */
+  --color-primary: #C2BDAD;       /* 暖亮灰 - 主交互色 */
+  --color-primary-rgb: 194, 189, 173;
   
-  /* 文本色（灰度分级，提升可读性） */
-  --color-text-primary: #E0E0E0;  /* 浅灰 - 主要文本（高对比度） */
-  --color-text-secondary: #CCCCCC;/* 中浅灰 - 次要文本 */
-  --color-text-tertiary: #999999; /* 中灰 - 注释/辅助文本 */
-  --color-text-tertiary-rgb: 153, 153, 153;
+  /* 文本色（暖调分级，不再冷灰） */
+  --color-text-primary: #E4E1D6;  /* 暖白 - 主要文本 */
+  --color-text-secondary: #CFCBBE;/* 中暖灰 - 次要文本 */
+  --color-text-tertiary: #94907F; /* 暖中灰 - 注释/辅助文本 */
+  --color-text-tertiary-rgb: 148, 144, 127;
    
-  /* 边框/分割色（灰度） */
-  --color-border: #333333;        /* 深灰 - 常规边框 */
-  --color-border-dark: #555555;   /* 中深灰 - 强调边框 */
+  /* 边框/分割色（暖灰度） */
+  --color-border: #2E2C28;        /* 深暖灰 - 常规边框 */
+  --color-border-dark: #4A473F;   /* 中深暖灰 - 强调边框 */
   
-  /* 辅助变量（灰度适配） */
-  --translucent: rgba(15, 15, 15, 0.8); /* 半透深灰 */
-  --backgroundgrid: rgba(20, 20, 25, 0.3); /* 网格背景灰 */
-  --scrollbar: #444444;           /* 滚动条灰 */
-  --color-btn-bg: #1A1A1A;        /* 按钮背景（比主背景亮一档） */
-  --shadow: 0 4px 12px rgba(0, 0, 0, 0.4); /* 更深的阴影增强层次 */
+  /* 辅助变量（暖调适配） */
+  --translucent: rgba(20, 19, 16, 0.8); /* 半透暖深灰 */
+  --backgroundgrid: rgba(26, 25, 21, 0.3); /* 网格背景暖灰 */
+  --scrollbar: #45423A;           /* 滚动条暖灰 */
+  --color-btn-bg: #1A1916;        /* 按钮背景（比主背景亮一档） */
+  --shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  --bg-topo: url('/usr/themes/inkflake/img/topo-dark.svg');
 }
 
 
@@ -72,6 +73,7 @@
     --scrollbar: #DDD;
     --color-btn-bg: #EFEFE7;    /* 浅色模式按钮：比页面暗一档，不刺眼 */
     --shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    --bg-topo: url('/usr/themes/inkflake/img/topo-light.svg');
   }
 }
 
@@ -79,25 +81,37 @@
 html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
+  /* 切勿给 html 设 background-color！body 背景会传播到画布的前提是 html 无背景；
+     html 一旦有背景，body 开始自画不透明底，盖掉 body::before 等高线纹理（2026-09-13 翻车） */
 }
 
 body {
   height: auto;
   min-height: 100vh;
   width: 100%;
-  background-image: linear-gradient(to right, var(--backgroundgrid) 0.1rem, transparent 0.1rem), 
-                    linear-gradient(to bottom, var(--backgroundgrid) 0.1rem, transparent 0.1rem);
-  background-size: 0.8em 0.8em;
-  background-position: center center;
   background-color: var(--color-bg-primary);
-  font-family: "Spectral", "Songti SC", "SimSun", serif !important;
+  font-family: "Spectral", "Noto Serif SC", serif !important;
   font-size: 0.95em !important;
   font-weight: 400;
-  /* 微调基线，进一步消除高低错位 */
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   font-variant-numeric: lining-nums;
   line-height: 1.6;
   overflow-x: hidden;
   margin: 0;
+}
+
+/* 等高线背景固定层 */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--bg-topo);
+  background-size: 600px 600px;
+  background-position: center center;
 }
 
 /* ===================== 文章标题层级 ===================== */
@@ -105,7 +119,7 @@ body {
 h1, h2, h3, h4, h5, h6 {
   margin: 1.2em 0 0.5em;
   color: var(--color-text-primary);
-  font-family: "Spectral", "Songti SC", "SimSun", serif;
+  font-family: "Spectral", "Noto Serif SC", serif;
   font-weight: 700;
   font-variant-numeric: lining-nums;
   line-height: 1.2;
@@ -162,8 +176,11 @@ a:link, a:visited {
   color: var(--color-primary);
   text-decoration: none
 }
-a:hover {
-  text-decoration: underline
+/* hover 视觉仅限鼠标精确指针设备（触屏无 hover 状态，完全禁用） */
+@media (hover: hover) and (pointer: fine) {
+  a:hover {
+    text-decoration: underline
+  }
 }
 
 /* ===================== 布局容器 ===================== */
@@ -325,7 +342,7 @@ body.scroll #title {
 
 /* 全局过渡：所有交互更丝滑 */
 #title p a.a {
-  transition: all 0.2s ease !important;
+  transition: all 0.3s ease !important;
 }
 
 /* 1. 普通导航hover（暗黑+浅色模式统一逻辑） */
@@ -569,7 +586,7 @@ body.scroll #title {
   border-radius: 2px;
   box-shadow: none;
   margin: 0.0625rem -0.0625rem;
-  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .block:hover {
@@ -605,7 +622,7 @@ main {
 .image-grid .image-wrapper {
   border: 0.0625rem solid var(--color-border);
   border-radius: 2px;
-  transition: border-color 0.25s ease;
+  transition: border-color 0.3s ease;
 }
 .image-grid .image-wrapper:hover {
   border-color: var(--color-primary);
@@ -638,7 +655,7 @@ main {
   text-align: center;
   display: inline-block;
   background-color: var(--color-bg-primary);
-  -webkit-transition-duration: 0.4s;
+  -webkit-transition-duration: 0.3s;
   border-radius: 2px;
   border: 0.2px solid var(--color-border-dark) !important;
   color: var(--color-text-primary) !important
@@ -686,6 +703,7 @@ main {
   width: auto;
   flex: 1;
   min-width: 2rem;
+  box-sizing: border-box; /* 移动端 width:100% 时把 padding/border 算进宽度，避免撑出卡片 */
   transform: translateY(0);
   z-index: 10; /* 提升：给按钮设置足够层级，支撑tooltip显示 */
   overflow: visible; /* 新增：确保按钮自身不裁剪tooltip */
@@ -749,15 +767,15 @@ main {
 }
 /* 按钮间切换：位置平滑滑动跟随（不瞬跳） */
 .ink-tooltip.moving {
-  transition: left 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-              top 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+  transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+              top 0.3s cubic-bezier(0.4, 0, 0.2, 1),
               opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1),
               transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
               visibility 0.3s;
 }
 /* 切换按钮时内容轻微淡入（刷新感，不生硬） */
 .ink-tooltip.text-fade {
-  animation: ink-tip-text-in 0.25s ease;
+  animation: ink-tip-text-in 0.3s ease;
 }
 @keyframes ink-tip-text-in {
   from { opacity: 0.3; }
@@ -836,7 +854,7 @@ hr {
 .post-content img:not(.image-caption img):not(.album-cover):not([class*="avatar"]) {
   width: 100%;
   max-width: 100%;
-  border: 0.0625rem solid var(--color-text-tertiary);
+  border: 0.0625rem solid var(--img-border-color, var(--color-text-tertiary));
   border-radius: 2px;
   margin: 0.5rem auto;
   padding: 0;
@@ -844,12 +862,12 @@ hr {
   filter: grayscale(1%);
   background: var(--color-bg-tertiary);
   display: block;
-  cursor: zoom-in; /* 提示可点击放大（灯箱） */
+  cursor: zoom-in; /* 提示可放大（灯箱） */
 }
 .post-content .image-caption img:hover,
 .post-content img:not(.image-caption img):hover {
   filter: grayscale(0%) saturate(1.2);
-  border: 0.0625rem solid var(--color-primary);
+  border-color: var(--img-border-hover, var(--color-primary));
 }
 
 /* 图片描述 */
@@ -889,8 +907,64 @@ figure {
 .post-content p,
 .post-content li,
 .post-content blockquote {
-  font-family: "Spectral", "Songti SC", "SimSun", serif;
+  font-family: "Spectral", "Noto Serif SC", serif;
   font-weight: 400;
+}
+
+/* ===== 正文超链接：平时可识别（所有设备）+ 桌面 hover 动效提示（仅鼠标） ===== */
+/* 平时：单线底线区分链接（box-shadow 不占布局、可调透明，与 text-decoration 零纠缠；绝无双线） */
+.post-content a {
+  text-decoration: none;
+  box-shadow: inset 0 -1px 0 rgba(var(--color-primary-rgb), 0.35);
+  transition: box-shadow 0.3s ease;
+}
+/* 图片链接不加底线 */
+.post-content a:has(img) {
+  box-shadow: none;
+}
+
+/* 桌面鼠标：hover 单线加粗点亮 + 悬浮提示小卡（触屏不匹配该 media，完全无 hover 视觉） */
+@media (hover: hover) and (pointer: fine) {
+  .post-content a {
+    position: relative;
+  }
+  .post-content a:hover {
+    /* 单线动效：1px 淡 → 2px 亮，0.3s；同时显式压死任何 underline 来源 */
+    text-decoration: none;
+    box-shadow: inset 0 -2px 0 var(--color-primary);
+  }
+  /* 悬浮提示小卡：展示目标地址，毛玻璃 + 细边框，淡入上浮 */
+  .post-content a::after {
+    content: attr(href);
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+    max-width: 240px;
+    padding: 4px 9px;
+    font-size: 0.8em;
+    font-family: "Spectral", "Noto Serif SC", serif;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--color-text-secondary);
+    background: var(--translucent);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 40;
+  }
+  .post-content a:hover::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
 }
 
 /* 图片容器间距 */
@@ -932,7 +1006,7 @@ figure {
 }
 
 .newpost :hover {
-  transition: 0.2s ease;
+  transition: 0.3s ease;
 }
 
 
@@ -953,7 +1027,7 @@ figure {
 				border: 0.0625rem solid var(--color-border); /* 细边框，无浮夸加粗 */
 				border-radius: 2px;
 				box-shadow: none;
-				transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+				transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 				padding: 0.8rem;
 				box-sizing: border-box;
 				background-color: var(--translucent);
@@ -1121,7 +1195,7 @@ table thead th {
   border-bottom: 0.125rem solid var(--color-primary);
 }
 table tbody tr {
-  transition: background-color 0.2s ease;
+  transition: background-color 0.3s ease;
 }
 table tbody tr:nth-child(even) {
   background-color: rgba(var(--color-primary-rgb), 0.06);
@@ -1200,7 +1274,7 @@ li {
   margin-bottom: 0.3rem;
   border-radius: 3px;
   border: 1px solid transparent;
-  transition: border-color 0.25s ease, background 0.25s ease;
+  transition: border-color 0.3s ease, background 0.3s ease;
 }
 .comment-card:hover {
   border-color: var(--color-border);
@@ -1281,7 +1355,7 @@ li {
   padding: 0;
   font-size: 0.8em;
   cursor: pointer;
-  transition: color 0.2s;
+  transition: color 0.3s;
 }
 .comment-reply button:hover {
   color: var(--color-primary);
@@ -1325,7 +1399,7 @@ li {
 }
 /* 回复时表单出现动画（淡入 + 上滑） */
 .comment-form-replying {
-  animation: comment-slide-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: comment-slide-in 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 @keyframes comment-slide-in {
   from { opacity: 0; transform: translateY(-10px); }
@@ -1362,7 +1436,7 @@ li {
   padding: 0.4rem 0.5rem;
   border-radius: 2px;
   font-family: inherit;
-  transition: border-color 0.2s ease;
+  transition: border-color 0.3s ease;
 }
 .input-group input:focus,
 .textarea-group textarea:focus {
@@ -1386,7 +1460,7 @@ li {
   padding: 0.5rem 1.25rem;
   border-radius: 3px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.3s ease;
   font-size: 0.9em;
   letter-spacing: 0.04em;
 }
@@ -1402,8 +1476,8 @@ li {
   max-height: 0;
   opacity: 0;
   overflow: hidden;
-  transition: max-height 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-              opacity 0.25s ease;
+  transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 0.3s ease;
   margin-top: 0;
 }
 .comment-form-wrap:focus-within .comment-extra {
@@ -1420,7 +1494,7 @@ li {
   border: none;
   cursor: pointer;
   padding: 2px 6px;
-  transition: color 0.2s;
+  transition: color 0.3s;
 }
 #cancel-comment-reply-link:hover {
   color: var(--color-primary);
@@ -1492,7 +1566,7 @@ a:active {
   border: 0.0625rem solid var(--color-border);
   border-radius: 2px;
   overflow: hidden;
-  transition: box-shadow 0.5s ease;
+  transition: box-shadow 0.3s ease;
 }
 .item:hover {
   box-shadow: 0 0 7px var(--backgroundgrid);
@@ -1520,11 +1594,16 @@ a:active {
 .item-content {
   overflow: hidden;
   height: 0;
-  transition: height 0.3s ease;
   padding: 0 15px;
+  transition: height 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+              padding 0.3s ease;
 }
 .item.expanded .arrow {
   transform: rotate(180deg);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.arrow {
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* ===================== 文章卡片 ===================== */
@@ -1591,7 +1670,7 @@ a:active {
   display: flex;
   flex-direction: column;
   flex: 1;
-  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   transform: translateY(0);
   box-sizing: border-box;
 }
@@ -1723,7 +1802,7 @@ a:active {
   gap: 0.5rem;
   padding: 0.2rem 0.3rem;
   border-radius: 2px;
-  transition: background 0.2s;
+  transition: background 0.3s;
 }
 .archive-entry:hover {
   background: rgba(var(--color-primary-rgb), 0.04);
@@ -1739,7 +1818,7 @@ a:active {
   color: var(--color-text-secondary);
   text-decoration: none;
   font-size: 0.88rem;
-  transition: color 0.2s;
+  transition: color 0.3s;
 }
 .archive-entry-link:hover {
   color: var(--color-primary);
@@ -1808,7 +1887,7 @@ a:active {
   color: var(--color-text-secondary);
   text-decoration: none;
   font-size: 0.88rem;
-  transition: color 0.2s;
+  transition: color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .sidebar-row a:hover {
   color: var(--color-primary);
@@ -1861,7 +1940,7 @@ a:active {
   color: var(--color-text-secondary);
   font-size: 0.85rem;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   flex-shrink: 0;
 }
 .sidebar-search button:hover {
@@ -1971,7 +2050,7 @@ ul li a:active,
   border-radius: 2px;
   display: none;
   opacity: 0;
-  transition: opacity 0.2s ease-in-out
+  transition: opacity 0.3s ease-in-out
 }
 #confirmButton {
   margin-top: 15px;
@@ -2015,7 +2094,7 @@ ul li a:active,
   border: 1px solid var(--color-border); /* 替换原--geist-black，适配全局边框色 */
   border-radius: 2px;
   cursor: pointer;
-  transition: transform 0.2s;
+  transition: transform 0.3s;
   color: var(--color-text-primary); /* 替换原--geist-font，适配全局文字色 */
   background-color: var(--translucent); /* 继承全局半透背景，贴合档案风格 */
   backdrop-filter: blur(7px); /* 和全局卡片样式统一 */
@@ -2083,7 +2162,7 @@ ul li a:active,
   border: 0.0625rem solid var(--color-border);
   border-radius: 2px;
   overflow: hidden;
-  transition: box-shadow 0.5s ease;
+  transition: box-shadow 0.3s ease;
   background-color: var(--translucent);
   backdrop-filter: blur(7px);
   margin: 10px 0;
@@ -2142,6 +2221,11 @@ ul li a:active,
 /* 修复触摸设备上 #title 漂移 */
 #title {
   transform: translateX(-50%) !important;
+  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+/* 向下滚动隐藏header */
+#title.hide {
+  transform: translateX(-50%) translateY(-120%) !important;
 }
 
 /* 修复触摸设备上下拉菜单漂移 */
@@ -2155,75 +2239,105 @@ ul li a:active,
    用 animation 而非 transition：
    transition 会残留在 #content 直接子元素上，覆盖它们自身的 hover 过渡（border-color/box-shadow 瞬间切换）
    animation 结束后不残留，hover 动画恢复正常 */
-#content.navigating > * {
-  opacity: 0;
-  transform: translateY(12px);
-}
-#content.navigating.page-entered > * {
-  opacity: 1;
-  transform: translateY(0);
-  animation: block-entrance 0.55s cubic-bezier(0.16, 1, 0.3, 1) backwards;
-}
+/* 旧 navigating 隐藏机制已废弃（JS 任一环节失败内容就永不显示的白屏炸弹）。
+   入场动效现由 #content 的 page-enter 与卡片 .revealed（且 html.ink-js 在场）驱动 */
 @keyframes block-entrance {
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
 }
-#content.navigating.page-entered > *:nth-child(1) { animation-delay: 0.04s; }
-#content.navigating.page-entered > *:nth-child(2) { animation-delay: 0.12s; }
-#content.navigating.page-entered > *:nth-child(3) { animation-delay: 0.20s; }
-#content.navigating.page-entered > *:nth-child(4) { animation-delay: 0.28s; }
-#content.navigating.page-entered > *:nth-child(5) { animation-delay: 0.36s; }
-#content.navigating.page-entered > *:nth-child(6) { animation-delay: 0.44s; }
-#content.navigating.page-entered > *:nth-child(7) { animation-delay: 0.52s; }
-#content.navigating.page-entered > *:nth-child(8) { animation-delay: 0.60s; }
-#content.navigating.page-entered > *:nth-child(9) { animation-delay: 0.68s; }
-#content.navigating.page-entered > *:nth-child(10) { animation-delay: 0.76s; }
-#content.navigating.page-entered > *:nth-child(11) { animation-delay: 0.84s; }
-#content.navigating.page-entered > *:nth-child(12) { animation-delay: 0.92s; }
 
-/* ===================== 滚动入场动画（Intersection Observer） ===================== */
-
-/* 首次加载时隐藏要滚入的元素，但不影响页面结构 */
-.post-card-col:not(.revealed),
-.archive-entry:not(.revealed) {
-  opacity: 0;
-  transform: translateY(18px);
-}
-.post-card-col,
-.archive-entry {
-  transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+/* 原生导航入场（不再用 JS 拦截导航：浏览器原生加载秒开，内容轻微上浮淡入保留动效） */
+#content {
+  animation: page-enter 0.28s cubic-bezier(0.4, 0, 0.2, 1) backwards;
 }
 
-/* 进入视口后逐个出现 */
-.post-card-col.revealed,
-.archive-entry.revealed {
-  opacity: 1;
-  transform: translateY(0);
+@keyframes page-enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
-/* 卡片逐个延迟 */
-.post-card-col.revealed:nth-child(1) { transition-delay: 0.04s; }
-.post-card-col.revealed:nth-child(2) { transition-delay: 0.10s; }
-.post-card-col.revealed:nth-child(3) { transition-delay: 0.16s; }
-.post-card-col.revealed:nth-child(4) { transition-delay: 0.22s; }
-.post-card-col.revealed:nth-child(5) { transition-delay: 0.28s; }
-.post-card-col.revealed:nth-child(6) { transition-delay: 0.34s; }
-.post-card-col.revealed:nth-child(7) { transition-delay: 0.40s; }
-.post-card-col.revealed:nth-child(8) { transition-delay: 0.46s; }
+/* 根视图过渡（浏览器默认淡出淡入 0.3s×2=0.3s）压短：本地毫秒级服务器，秒开优先 */
+::view-transition-old(root) { animation-duration: 0.12s; }
+::view-transition-new(root) { animation-duration: 0.12s; }
 
-/* Archive entries staggered by row index */
-.archive-entry.revealed:nth-child(1) { transition-delay: 0.03s; }
-.archive-entry.revealed:nth-child(2) { transition-delay: 0.06s; }
-.archive-entry.revealed:nth-child(3) { transition-delay: 0.09s; }
-.archive-entry.revealed:nth-child(4) { transition-delay: 0.12s; }
-.archive-entry.revealed:nth-child(5) { transition-delay: 0.15s; }
+/* ===== 首页记事：日期与事件两列对齐 ===== */
+.nomo {
+  display: inline-block;
+  min-width: 5.4em;          /* 容纳最长日期 2022.12.25 */
+  white-space: nowrap;
+  font-style: normal;
+  text-align: left;
+  vertical-align: baseline;
+}
 
-/* 对不支持 Intersection Observer 的浏览器降级 */
+/* ===================== 卡片入场：纯 CSS animation（确定性逐块） ===================== */
+/* 弃用 IO transition：IO 回调时机受 bfcache/页面切换影响不稳定（友链一坨的根因）。
+   animation + backwards：进场即从 from 态逐块播放，刷新/切换/回退表现完全一致。
+   html.ink-js 门槛保留：JS 失败时入场动画整体失效、内容直接可见（白屏防线）。 */
+html.ink-js .post-card-col,
+html.ink-js .archive-entry,
+html.ink-js .friend-card,
+html.ink-js .archive-grid-side .border-module {
+  animation: block-entrance 0.42s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+}
+html.ink-js .post-card-col:nth-child(1),
+html.ink-js .archive-entry:nth-child(1),
+html.ink-js .friend-card:nth-child(1),
+html.ink-js .archive-grid-side .border-module:nth-child(1) { animation-delay: 0.06s; }
+html.ink-js .post-card-col:nth-child(2),
+html.ink-js .archive-entry:nth-child(2),
+html.ink-js .friend-card:nth-child(2),
+html.ink-js .archive-grid-side .border-module:nth-child(2) { animation-delay: 0.14s; }
+html.ink-js .post-card-col:nth-child(3),
+html.ink-js .archive-entry:nth-child(3),
+html.ink-js .friend-card:nth-child(3),
+html.ink-js .archive-grid-side .border-module:nth-child(3) { animation-delay: 0.22s; }
+html.ink-js .post-card-col:nth-child(4),
+html.ink-js .archive-entry:nth-child(4),
+html.ink-js .friend-card:nth-child(4),
+html.ink-js .archive-grid-side .border-module:nth-child(4) { animation-delay: 0.30s; }
+html.ink-js .post-card-col:nth-child(5),
+html.ink-js .archive-entry:nth-child(5),
+html.ink-js .friend-card:nth-child(5),
+html.ink-js .archive-grid-side .border-module:nth-child(5) { animation-delay: 0.38s; }
+html.ink-js .post-card-col:nth-child(n+6),
+html.ink-js .archive-entry:nth-child(n+6),
+html.ink-js .friend-card:nth-child(n+6),
+html.ink-js .archive-grid-side .border-module:nth-child(n+6) { animation-delay: 0.46s; }
+
+/* 长列表第 20 条以后不做动画（滚到时早播完，省渲染） */
+html.ink-js .archive-entry:nth-child(n+20),
+html.ink-js .friend-card:nth-child(n+20) { animation: none; }
+
+/* 降级：无 JS 环境动画不生效，内容可见 */
 .no-js .post-card-col,
-.no-js .archive-entry {
+.no-js .archive-entry,
+.no-js .friend-card,
+.no-js .archive-grid-side .border-module {
+  animation: none;
   opacity: 1;
   transform: none;
+}
+
+/* hover 上浮恢复与提速（animation 播完即释放，transition 体系不冲突） */
+.friend-card:hover,
+.friend-card.revealed:hover,
+.archive-grid-side .border-module:hover,
+.archive-grid-side .border-module.revealed:hover {
+  transform: translateY(-2px);
+}
+.friend-card:hover,
+.archive-grid-side .border-module:hover {
+  transition-delay: 0s;
+}
+.friend-card:hover {
+  transition-duration: 0.2s;
+}
+
+/* 浏览器原生跨文档 View Transitions：同域切换自动 旧页淡出→新页淡入。
+   不支持的浏览器忽略该行走普通导航，零风险、不吞点击 */
+@view-transition {
+  navigation: auto;
 }
 
 /* 给 #content 命名，让 View Transitions 知道哪个元素要做动画 */
@@ -2231,6 +2345,27 @@ ul li a:active,
   view-transition-name: content-area;
   contain: layout;
   transform: translateZ(0);
+}
+
+/* View Transitions 自定义动画时长：旧页 fade-out → 新页 fade-in */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(content-area),
+  ::view-transition-new(content-area) {
+    animation-duration: 280ms;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  ::view-transition-old(content-area) {
+    animation-name: inkfade-out;
+  }
+  ::view-transition-new(content-area) {
+    animation-name: inkfade-in;
+  }
+  @keyframes inkfade-out {
+    to { opacity: 0; transform: translateY(-6px); }
+  }
+  @keyframes inkfade-in {
+    from { opacity: 0; transform: translateY(6px); }
+  }
 }
 
 /* GPU 图层隔离 + 透明轮廓防止子像素白线 */
@@ -2256,7 +2391,7 @@ ul li a:active,
   backdrop-filter: blur(8px);
   cursor: zoom-out;
   overflow: hidden;
-  animation: ink-fade-in 0.2s ease;
+  animation: ink-fade-in 0.3s ease;
 }
 #ink-lightbox .ink-lightbox-stage {
   width: 100%;
@@ -2297,7 +2432,7 @@ ul li a:active,
   border-radius: 50%;
   opacity: 0.75;
   cursor: pointer;
-  transition: opacity 0.2s, background 0.2s;
+  transition: opacity 0.3s, background 0.3s;
   z-index: 10000;
   user-select: none;
   -webkit-user-select: none;
@@ -2361,7 +2496,7 @@ ul li a:active,
   opacity: 0;
   transform: translateY(0.8rem);
   pointer-events: none;
-  transition: opacity 0.25s ease, transform 0.25s ease, border-color 0.2s;
+  transition: opacity 0.3s ease, transform 0.3s ease, border-color 0.3s;
   z-index: 9998;
 }
 #ink-back-top.show {
